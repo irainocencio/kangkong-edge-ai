@@ -14,6 +14,7 @@ class Application:
         scheduler,
         monitoring_manager,
         monitoring_controller,
+        dataset_collection_service=None,
     ):
         """Initialize the application and its core components.
 
@@ -27,6 +28,7 @@ class Application:
         self.scheduler = scheduler
         self.monitoring_manager = monitoring_manager
         self.monitoring_controller = monitoring_controller
+        self.dataset_collection_service = dataset_collection_service
 
     def run(self, continuous: bool = False):
         """Execute the application."""
