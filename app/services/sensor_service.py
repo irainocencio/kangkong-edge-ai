@@ -1,4 +1,3 @@
-
 """
 Sensor service.
 
@@ -95,3 +94,9 @@ class SensorService(SensorServiceContract):
             soil_moisture_level=moisture_level,
             soil_ph_calibration_valid=ph_calibration_valid,
         )
+
+    def close(self) -> None:
+        """Release the underlying sensor hardware."""
+
+        self._hardware.close()
+        logger.info("Sensor service closed.")

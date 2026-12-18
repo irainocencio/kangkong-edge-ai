@@ -22,3 +22,12 @@ class CameraHardwareContract(ABC):
         Capture an image and save it to the specified path.
         """
         raise NotImplementedError
+
+    def close(self) -> None:
+        """
+        Release camera hardware resources.
+
+        Implementations without external resources may leave this
+        method unchanged.
+        """
+        pass

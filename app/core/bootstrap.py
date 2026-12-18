@@ -1,3 +1,4 @@
+
 """
 Bootstrap module.
 
@@ -23,6 +24,7 @@ from app.hardware.hardware_provider import HardwareProvider
 from app.services.alert_service import AlertService
 from app.services.camera_service import CameraService
 from app.services.dashboard_service import DashboardService
+from app.services.dataset_collection_service import DatasetCollectionService
 from app.services.decision_service import DecisionService
 from app.services.inference_service import InferenceService
 from app.services.preprocessing_service import PreprocessingService
@@ -47,7 +49,7 @@ class Bootstrap:
         return Lifecycle()
 
     def _build_execution_lock(self) -> Lock:
-        """Create the lock shared by monitoring triggers."""
+        """Create the lock shared by camera operations."""
         return Lock()
 
     # ==================================================
@@ -71,6 +73,17 @@ class Bootstrap:
         """Create the camera service."""
         return CameraService(hardware=hardware_provider.camera())
 
+    def _build_dataset_collection_service(
+        self,
+        camera_service: CameraService,
+        execution_lock: Lock,
+    ) -> DatasetCollectionService:
+        """Create the independent dataset collection service."""
+        return DatasetCollectionService(
+            camera=camera_service,
+            execution_lock=execution_lock,
+        )
+
     def _build_sensor_service(
         self,
         hardware_provider: HardwareProviderContract,
@@ -79,31 +92,24 @@ class Bootstrap:
         return SensorService(hardware=hardware_provider.sensor())
 
     def _build_validation_service(self) -> ValidationService:
-        """Create the validation service."""
         return ValidationService()
 
     def _build_preprocessing_service(self) -> PreprocessingService:
-        """Create the preprocessing service."""
         return PreprocessingService()
 
     def _build_inference_service(self) -> InferenceService:
-        """Create the inference service."""
         return InferenceService()
 
     def _build_decision_service(self) -> DecisionService:
-        """Create the decision service."""
         return DecisionService()
 
     def _build_storage_service(self) -> StorageService:
-        """Create the storage service."""
         return StorageService()
 
     def _build_dashboard_service(self) -> DashboardService:
-        """Create the dashboard service."""
         return DashboardService()
 
     def _build_alert_service(self) -> AlertService:
-        """Create the alert service."""
         return AlertService()
 
     # ==================================================
@@ -163,6 +169,7 @@ class Bootstrap:
         scheduler: Scheduler,
         monitoring_manager: MonitoringManager,
         monitoring_controller: MonitoringController,
+        dataset_collection_service: DatasetCollectionService,
     ) -> Application:
         """Create the application."""
         return Application(
@@ -170,6 +177,7 @@ class Bootstrap:
             scheduler=scheduler,
             monitoring_manager=monitoring_manager,
             monitoring_controller=monitoring_controller,
+            dataset_collection_service=dataset_collection_service,
         )
 
     # ==================================================
@@ -179,15 +187,17 @@ class Bootstrap:
     def build(self) -> Application:
         """Build and wire all application components."""
 
-        # Infrastructure
         lifecycle = self._build_lifecycle()
         execution_lock = self._build_execution_lock()
 
-        # Hardware
         hardware_provider = self._build_hardware_provider()
 
-        # Services
         camera_service = self._build_camera_service(hardware_provider)
+        dataset_collection_service = self._build_dataset_collection_service(
+            camera_service=camera_service,
+            execution_lock=execution_lock,
+        )
+
         sensor_service = self._build_sensor_service(hardware_provider)
         validation_service = self._build_validation_service()
         preprocessing_service = self._build_preprocessing_service()
@@ -197,7 +207,6 @@ class Bootstrap:
         dashboard_service = self._build_dashboard_service()
         alert_service = self._build_alert_service()
 
-        # Core Components
         monitoring_manager = self._build_monitoring_manager(
             camera_service=camera_service,
             sensor_service=sensor_service,
@@ -225,5 +234,5 @@ class Bootstrap:
             scheduler=scheduler,
             monitoring_manager=monitoring_manager,
             monitoring_controller=monitoring_controller,
+            dataset_collection_service=dataset_collection_service,
         )
-    

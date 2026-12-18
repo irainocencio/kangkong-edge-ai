@@ -28,18 +28,17 @@ class ADS1115SensorHardware(SensorHardwareContract):
     """
 
     def __init__(self) -> None:
-        """
-        Initialize the ADS1115 and sensor channels.
-        """
+        """Initialize the ADS1115 and sensor channels."""
 
         logger.info("Initializing ADS1115...")
 
-        i2c = busio.I2C(
+        self._closed = False
+        self._i2c = busio.I2C(
             board.SCL,
             board.SDA,
         )
 
-        ads = ADS.ADS1115(i2c)
+        ads = ADS.ADS1115(self._i2c)
 
         self._moisture_channel = AnalogIn(
             ads,
@@ -54,13 +53,10 @@ class ADS1115SensorHardware(SensorHardwareContract):
         logger.info("ADS1115 initialized successfully.")
 
     def read(self) -> SensorReading:
-        """
-        Read the raw sensor voltages.
+        """Read raw sensor voltages."""
 
-        Returns:
-            SensorReading: Raw voltage readings acquired from
-            the ADS1115. These values are not yet calibrated.
-        """
+        if self._closed:
+            raise RuntimeError("ADS1115 connection is already closed.")
 
         moisture_voltage = self._moisture_channel.voltage
         ph_voltage = self._ph_channel.voltage
@@ -78,3 +74,13 @@ class ADS1115SensorHardware(SensorHardwareContract):
             humidity=None,
             timestamp=datetime.now(),
         )
+
+    def close(self) -> None:
+        """Release the I2C connection."""
+
+        if self._closed:
+            return
+
+        self._i2c.deinit()
+        self._closed = True
+        logger.info("ADS1115 I2C connection released.")

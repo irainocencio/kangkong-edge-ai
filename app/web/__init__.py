@@ -20,13 +20,10 @@ def create_app(application: Any = None) -> Flask:
     app.extensions["kangkong_application"] = application
 
     monitoring_controller = application.monitoring_controller
+    dataset_collection_service = application.dataset_collection_service
 
-    latest_result_path = (
-        settings.storage.results_directory / "latest.json"
-    )
-    processed_images_dir = (
-        settings.storage.processed_images_directory.resolve()
-    )
+    latest_result_path = settings.storage.results_directory / "latest.json"
+    processed_images_dir = settings.storage.processed_images_directory.resolve()
 
     @app.get("/")
     def dashboard():
@@ -47,15 +44,10 @@ def create_app(application: Any = None) -> Flask:
             }), 404
 
         try:
-            with latest_result_path.open(
-                "r",
-                encoding="utf-8",
-            ) as file:
+            with latest_result_path.open("r", encoding="utf-8") as file:
                 result = json.load(file)
         except (json.JSONDecodeError, OSError):
-            app.logger.exception(
-                "Could not read latest monitoring result."
-            )
+            app.logger.exception("Could not read latest monitoring result.")
             return jsonify({
                 "error": "The latest monitoring result could not be read."
             }), 500
@@ -71,10 +63,7 @@ def create_app(application: Any = None) -> Flask:
             }), 404
 
         try:
-            with latest_result_path.open(
-                "r",
-                encoding="utf-8",
-            ) as file:
+            with latest_result_path.open("r", encoding="utf-8") as file:
                 result = json.load(file)
 
             preprocessing = result.get("preprocessing") or {}
@@ -89,9 +78,7 @@ def create_app(application: Any = None) -> Flask:
 
             if not requested_path.is_relative_to(processed_images_dir):
                 return jsonify({
-                    "error": (
-                        "Image path is outside the permitted directory."
-                    )
+                    "error": "Image path is outside the permitted directory."
                 }), 403
 
             if not requested_path.is_file():
@@ -102,9 +89,7 @@ def create_app(application: Any = None) -> Flask:
             return send_file(requested_path, mimetype="image/jpeg")
 
         except (json.JSONDecodeError, OSError, TypeError, ValueError):
-            app.logger.exception(
-                "Could not serve the processed plant image."
-            )
+            app.logger.exception("Could not serve the processed plant image.")
             return jsonify({
                 "error": "The processed image could not be read."
             }), 500
@@ -123,5 +108,40 @@ def create_app(application: Any = None) -> Flask:
             return jsonify(status), 202
 
         return jsonify(status), 409
+
+    @app.get("/api/dataset/status")
+    def dataset_status():
+        """Return the current dataset collection session status."""
+        if dataset_collection_service is None:
+            return jsonify({
+                "error": "Dataset collection is not available."
+            }), 503
+
+        return jsonify(dataset_collection_service.status())
+
+    @app.post("/api/dataset/capture")
+    def capture_dataset_image():
+        """Capture and register one original dataset image."""
+        if dataset_collection_service is None:
+            return jsonify({
+                "error": "Dataset collection is not available."
+            }), 503
+
+        try:
+            record = dataset_collection_service.capture_one()
+            return jsonify({
+                "message": "Dataset image captured successfully.",
+                "image": record,
+                "status": dataset_collection_service.status(),
+            }), 201
+
+        except RuntimeError as error:
+            return jsonify({"error": str(error)}), 409
+
+        except Exception:
+            app.logger.exception("Dataset image capture failed.")
+            return jsonify({
+                "error": "Dataset image capture failed."
+            }), 500
 
     return app

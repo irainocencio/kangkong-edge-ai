@@ -46,7 +46,7 @@ IMAGE_HEIGHT = 480
 
 # Future camera settings
 IMAGE_FORMAT = "jpg"
-CAMERA_ROTATION = 0
+CAMERA_ROTATION = 180
 
 # ==================================================
 # Sensor

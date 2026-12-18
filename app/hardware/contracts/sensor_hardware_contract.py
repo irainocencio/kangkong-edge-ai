@@ -20,3 +20,12 @@ class SensorHardwareContract(ABC):
         Read all available sensor values.
         """
         raise NotImplementedError
+
+    def close(self) -> None:
+        """
+        Release sensor hardware resources.
+
+        Implementations without external resources may leave this
+        method unchanged.
+        """
+        pass

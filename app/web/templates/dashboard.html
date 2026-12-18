@@ -58,6 +58,60 @@
             </p>
         </section>
 
+        <!-- Dataset collection -->
+        <section class="panel dataset-panel">
+            <h2>Dataset Collection</h2>
+            <p>
+                Capture original kangkong images for the research dataset.
+                Dataset capture does not run monitoring analysis or read sensors.
+            </p>
+
+            <div class="reading-list">
+                <div class="reading">
+                    <span class="reading-label">Collection session</span>
+                    <span
+                        class="reading-value"
+                        id="dataset-session"
+                    >Loading...</span>
+                </div>
+
+                <div class="reading">
+                    <span class="reading-label">Images collected</span>
+                    <span
+                        class="reading-value"
+                        id="dataset-image-count"
+                    >—</span>
+                </div>
+
+                <div class="reading">
+                    <span class="reading-label">Storage location</span>
+                    <span
+                        class="reading-value"
+                        id="dataset-directory"
+                    >Loading...</span>
+                </div>
+            </div>
+
+            <div class="dataset-controls">
+                <button
+                    type="button"
+                    id="capture-dataset-button"
+                    class="primary-button"
+                >
+                    Capture Image
+                </button>
+            </div>
+
+            <p
+                id="dataset-message"
+                class="dataset-message"
+                role="status"
+                aria-live="polite"
+            >
+                Ready to collect dataset images.
+            </p>
+        </section>
+
         <div class="dashboard-grid">
             <!-- Plant health -->
             <section class="panel">
@@ -229,6 +283,10 @@
             "run-monitoring-button"
         );
 
+        const captureDatasetButton = document.getElementById(
+            "capture-dataset-button"
+        );
+
         const statusLabels = {
             idle: "Idle",
             running: "Running",
@@ -240,6 +298,7 @@
 
         let previousMonitoringState = null;
         let monitoringRequestInProgress = false;
+        let datasetCaptureInProgress = false;
 
         function displayValue(value, suffix = "") {
             if (
@@ -400,8 +459,111 @@
                 );
             } finally {
                 monitoringRequestInProgress = false;
-
                 await refreshMonitoringStatus();
+            }
+        }
+
+        function updateDatasetStatus(status) {
+            setText(
+                "dataset-session",
+                displayValue(status.session_id)
+            );
+
+            setText(
+                "dataset-image-count",
+                displayValue(status.image_count)
+            );
+
+            setText(
+                "dataset-directory",
+                displayValue(status.directory)
+            );
+        }
+
+        async function refreshDatasetStatus() {
+            try {
+                const response = await fetch(
+                    "/api/dataset/status",
+                    { cache: "no-store" }
+                );
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(
+                        data.error || `HTTP ${response.status}`
+                    );
+                }
+
+                updateDatasetStatus(data);
+            } catch (error) {
+                setText(
+                    "dataset-message",
+                    "Could not retrieve dataset collection status."
+                );
+
+                console.error(
+                    "Could not retrieve dataset status:",
+                    error
+                );
+            }
+        }
+
+        async function captureDatasetImage() {
+            if (datasetCaptureInProgress) {
+                return;
+            }
+
+            datasetCaptureInProgress = true;
+            captureDatasetButton.disabled = true;
+            captureDatasetButton.textContent = "Capturing...";
+
+            setText(
+                "dataset-message",
+                "Capturing and registering original image. Please wait..."
+            );
+
+            try {
+                const response = await fetch(
+                    "/api/dataset/capture",
+                    {
+                        method: "POST",
+                        headers: {
+                            "Accept": "application/json"
+                        }
+                    }
+                );
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(
+                        data.error || `HTTP ${response.status}`
+                    );
+                }
+
+                updateDatasetStatus(data.status);
+
+                setText(
+                    "dataset-message",
+                    `Image ${data.image.image_id} captured successfully.`
+                );
+            } catch (error) {
+                setText(
+                    "dataset-message",
+                    error.message || "Dataset capture failed."
+                );
+
+                console.error(
+                    "Dataset capture failed:",
+                    error
+                );
+
+                await refreshDatasetStatus();
+            } finally {
+                datasetCaptureInProgress = false;
+                captureDatasetButton.disabled = false;
+                captureDatasetButton.textContent = "Capture Image";
             }
         }
 
@@ -481,6 +643,7 @@
                 const decision = result.decision || {};
 
                 setText("connection-status", "Connected");
+
                 setText(
                     "last-updated",
                     displayValue(result.completed_at)
@@ -615,11 +778,18 @@
             startMonitoringCycle
         );
 
+        captureDatasetButton.addEventListener(
+            "click",
+            captureDatasetImage
+        );
+
         refreshDashboard();
         refreshMonitoringStatus();
+        refreshDatasetStatus();
 
         setInterval(refreshDashboard, 5000);
         setInterval(refreshMonitoringStatus, 1500);
+        setInterval(refreshDatasetStatus, 5000);
     </script>
 </body>
 </html>

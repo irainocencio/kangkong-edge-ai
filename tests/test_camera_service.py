@@ -1,6 +1,6 @@
+
 """Tests for the camera service."""
 
-from datetime import datetime
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -15,7 +15,23 @@ def test_capture_reports_actual_image_dimensions(tmp_path):
     raw_images_directory = tmp_path / "raw"
     image_width = 2592
     image_height = 1944
-    fake_image = np.zeros((image_height, image_width, 3), dtype=np.uint8)
+
+    fake_image = np.zeros(
+        (image_height, image_width, 3),
+        dtype=np.uint8,
+    )
+    fake_image[:image_height // 2, :image_width // 2] = (
+        255, 0, 0
+    )
+    fake_image[:image_height // 2, image_width // 2:] = (
+        0, 255, 0
+    )
+    fake_image[image_height // 2:, :image_width // 2] = (
+        0, 0, 255
+    )
+    fake_image[image_height // 2:, image_width // 2:] = (
+        255, 255, 255
+    )
 
     mock_settings = SimpleNamespace(
         storage=SimpleNamespace(
@@ -24,6 +40,7 @@ def test_capture_reports_actual_image_dimensions(tmp_path):
         camera=SimpleNamespace(
             width=640,
             height=480,
+            rotation=180,
         ),
     )
 
@@ -41,8 +58,18 @@ def test_capture_reports_actual_image_dimensions(tmp_path):
         captured_image = CameraService(hardware).capture()
 
     actual_image = cv2.imread(str(captured_image.path))
+    expected_image = cv2.rotate(
+        fake_image,
+        cv2.ROTATE_180,
+    )
 
     assert actual_image is not None
     assert captured_image.width == image_width
     assert captured_image.height == image_height
     assert actual_image.shape[:2] == (image_height, image_width)
+
+    difference = np.abs(
+        actual_image.astype(np.int16)
+        - expected_image.astype(np.int16)
+    )
+    assert difference.mean() < 5

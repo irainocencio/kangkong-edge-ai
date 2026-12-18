@@ -1,7 +1,7 @@
 """
 Camera service.
 
-Responsible for capturing images.
+Responsible for capturing and orienting images.
 """
 
 from datetime import datetime
@@ -18,58 +18,67 @@ from app.utils.logger import logger
 
 
 class CameraService(CameraServiceContract):
-    """
-    Handles image acquisition.
-    """
+    """Handles image acquisition."""
 
     def __init__(
         self,
         hardware: CameraHardwareContract,
     ) -> None:
-        """
-        Initialize the camera service.
-        """
-
         self._hardware = hardware
-
         logger.info("Camera service initialized.")
 
     def capture(self) -> CapturedImage:
-        """
-        Capture an image and return its metadata.
-        """
+        """Capture, orient, and return image metadata."""
 
         logger.info("1. Capturing image...")
 
-        # Generate timestamp
         timestamp = datetime.now()
 
-        # Ensure the output directory exists
         raw_images_directory = (
             settings.storage.raw_images_directory
         )
-
         raw_images_directory.mkdir(
             parents=True,
             exist_ok=True,
         )
 
-        # Generate image filename
         filename = (
-            f"image_{timestamp.strftime('%Y%m%d_%H%M%S')}.jpg"
+            f"image_{timestamp.strftime('%Y%m%d_%H%M%S_%f')}.jpg"
         )
-
         image_path = raw_images_directory / filename
 
-        # Capture the image using the hardware implementation
         self._hardware.capture_image(image_path)
 
-        # Read actual image dimensions
         image = cv2.imread(str(image_path))
         if image is None:
             raise ValueError(
                 f"Unable to load captured image: {image_path}"
             )
+
+        rotation = settings.camera.rotation
+
+        rotations = {
+            0: None,
+            90: cv2.ROTATE_90_CLOCKWISE,
+            180: cv2.ROTATE_180,
+            270: cv2.ROTATE_90_COUNTERCLOCKWISE,
+        }
+
+        if rotation not in rotations:
+            raise ValueError(
+                f"Unsupported camera rotation: {rotation}. "
+                "Use 0, 90, 180, or 270 degrees."
+            )
+
+        rotation_code = rotations[rotation]
+
+        if rotation_code is not None:
+            image = cv2.rotate(image, rotation_code)
+
+            if not cv2.imwrite(str(image_path), image):
+                raise OSError(
+                    f"Unable to save rotated image: {image_path}"
+                )
 
         height, width = image.shape[:2]
 
@@ -78,10 +87,15 @@ class CameraService(CameraServiceContract):
             image_path,
         )
 
-        # Build the domain model
         return CapturedImage(
             path=image_path,
             timestamp=timestamp,
             width=width,
             height=height,
         )
+
+    def close(self) -> None:
+        """Release the underlying camera hardware."""
+
+        self._hardware.close()
+        logger.info("Camera service closed.")
