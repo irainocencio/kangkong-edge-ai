@@ -80,9 +80,9 @@ def test_sensor_service_flags_ph_voltage_above_calibration_range():
     ("voltage", "expected_level"),
     [
         (2.50, "Air / sensor exposed"),
-        (1.68, "Dry"),
-        (1.03, "Moderate"),
-        (0.92, "Wet / saturated"),
+        (2.10, "Dry"),
+        (1.68, "Moderate"),
+        (1.45, "Wet / saturated"),
         (None, None),
     ],
 )

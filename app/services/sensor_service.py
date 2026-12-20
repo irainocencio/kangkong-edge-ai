@@ -1,3 +1,4 @@
+
 """
 Sensor service.
 
@@ -30,7 +31,7 @@ class SensorService(SensorServiceContract):
     def _classify_moisture(
         voltage: float | None,
     ) -> str | None:
-        """Classify moisture using the observed calibration points."""
+        """Classify moisture using provisional balanced voltage ranges."""
 
         if voltage is None:
             return None
@@ -38,10 +39,10 @@ class SensorService(SensorServiceContract):
         if voltage >= 2.40:
             return "Air / sensor exposed"
 
-        if voltage > 1.35:
+        if voltage > 1.93:
             return "Dry"
 
-        if voltage > 0.98:
+        if voltage > 1.45:
             return "Moderate"
 
         return "Wet / saturated"
